@@ -10,7 +10,7 @@
 <style>
 :root{--negro:#17191a;--blanco:#f6f3ea;--rojo:#c9202b;--cordon:#e0a72c}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fbbe6;font-family:"Overpass","Highway Gothic","DIN Alternate","Bahnschrift","Arial Narrow",sans-serif;color:var(--blanco);-webkit-user-select:none;user-select:none}
+html,body{overscroll-behavior:none;margin:0;height:100%;overflow:hidden;background:#8fbbe6;font-family:"Overpass","Highway Gothic","DIN Alternate","Bahnschrift","Arial Narrow",sans-serif;color:var(--blanco);-webkit-user-select:none;user-select:none}
 canvas{display:block;touch-action:none}
 /* La portada usa la chapa negra de los carteles de calle porteños */
 #portada{position:fixed;inset:0;display:grid;place-items:end start;padding:clamp(16px,5vw,56px);background:linear-gradient(to top,rgba(15,20,24,.62),rgba(15,20,24,0) 65%)}
@@ -76,9 +76,13 @@ const FRENTE=8.7, CORDON=4.6, ALTO_VEREDA=.15;
 const {PI}=Math;
 let semilla=7; const azar=()=>(semilla=(semilla*16807)%2147483647)/2147483647;
 
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+// Recuerdo de esta pestaña: sirve para volver solo a la partida si la página se recarga o se cierra de golpe
+const recuerdo={leer(k){try{return sessionStorage.getItem(k);}catch{return null;}},poner(k,v){try{v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v);}catch{}}};
+if(recuerdo.leer('vivo')){recuerdo.poner('liviano','1');recuerdo.poner('vivo',null);}
+const liviano=!!recuerdo.leer('liviano');
+const renderer=new THREE.WebGLRenderer({antialias:!liviano,powerPreference:'high-performance'});
 const tactil=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<900;
-renderer.setPixelRatio(Math.min(devicePixelRatio,tactil?1.5:2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,liviano?1:tactil?1.5:2));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.NeutralToneMapping; renderer.toneMappingExposure=1;
 document.body.prepend(renderer.domElement);
@@ -89,7 +93,7 @@ const camara=new THREE.PerspectiveCamera(72,1,.08,900); camara.rotation.order='Y
 escena.add(new THREE.HemisphereLight(0xf0f5ff,0xd6cbb8,2.9));
 const sol=new THREE.DirectionalLight(0xfff1dc,2.1);
 sol.position.set(36,98,34); sol.target.position.set(58,0,-4); sol.castShadow=true;
-sol.shadow.mapSize.set(tactil?2048:4096,tactil?2048:4096);
+sol.shadow.mapSize.set(liviano?1024:tactil?2048:4096,liviano?1024:tactil?2048:4096);
 Object.assign(sol.shadow.camera,{left:-70,right:70,top:50,bottom:-50,near:5,far:200});
 sol.shadow.bias=-.0004; sol.shadow.normalBias=.04; escena.add(sol,sol.target);
 { const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),l=g.createLinearGradient(0,0,0,256);
@@ -786,7 +790,7 @@ function avanzar(dt){
   let a=palanca.x,b=-palanca.y;const T=(...k)=>k.some(c=>teclas.has(c));
   if(T('KeyW','ArrowUp'))b+=1;if(T('KeyS','ArrowDown'))b-=1;if(T('KeyD'))a+=1;if(T('KeyA'))a-=1;if(T('ArrowLeft'))yo.giro+=dt*1.9;if(T('ArrowRight'))yo.giro-=dt*1.9;
   const l=Math.hypot(a,b);if(l>1){a/=l;b/=l;}
-  const ag=yo.agachado||T('KeyC','ControlLeft'),mueve=l>.1;if(!mueve||ag)dobleW=false;
+  const ag=yo.agachado||T('KeyC'),mueve=l>.1;if(!mueve||ag)dobleW=false;
   yo.corre=mueve&&!ag&&(T('ShiftLeft','ShiftRight')||dobleW||correTactil);
   yo.vel+=((ag?1.5:yo.corre?6.6:3.1)-yo.vel)*Math.min(1,dt*9);const v=yo.vel,s=Math.sin(yo.giro),c=Math.cos(yo.giro);
   const dx=(-s*b+c*a)*v*dt,dz=(-c*b-s*a)*v*dt,n=Math.ceil(Math.hypot(dx,dz)/.2)||1;for(let i=0;i<n;i++){yo.x+=dx/n;yo.z+=dz/n;empujar();}
@@ -816,10 +820,12 @@ const bC=document.getElementById('correr');bC.onclick=()=>{correTactil=!correTac
    Cada sala tiene un código que va en el link (#ABC234). Los mensajes viajan cifrados con ese código por servidores MQTT públicos
    y, cuando la red lo permite, las posiciones van directo entre los jugadores (WebRTC). Uno de los jugadores hace de anfitrión:
    lleva las fases (sala → cuenta → busca → fin). Si se va, sigue otro. Lo que llega de afuera se valida siempre. */
-const $=i=>document.getElementById(i),ID=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const $=i=>document.getElementById(i),SESION=Date.now();
+const vuelve=(()=>{const[c,i,t]=(recuerdo.leer('partida')||'').split(' ');return /^[0-9a-f]{12}$/.test(i||'')&&location.hash.toUpperCase()==='#'+c&&Date.now()-t<180000?i:'';})();
+const ID=vuelve||[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const SERVIDORES=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],CUENTA=10,PAUSA=5,ALCANCE=2.6;
 const PIEDRAS=[[58,0],[80,0],[34,0],[68,-6.6],[47,6.6]],COLORES=['#e2483d','#2f7fd0','#f0b429','#3b9150','#8e55b8','#ee7f2d','#25a3a3','#d65c94'];
-const pares=new Map();let codigo='',clave=null,tema='',clientes=[],numero=0,nombre='',enSala=false,relojRed=0,fin=0,esperandoDesde=0;
+const pares=new Map();let codigo='',clave=null,tema='',clientes=[],numero=SESION,ultimoPulso=0,repetido=0,avisoSala='',nombre='',enSala=false,relojRed=0,fin=0,esperandoDesde=0;
 let E={v:0,host:'',fase:'sala',ronda:0,buscador:'',encontrados:[],juegan:[],piedra:0,siguiente:'',motivo:''};
 const soyHost=()=>E.host===ID,presentes=()=>[ID,...pares.keys()].sort(),buscoYo=()=>E.buscador===ID,num=v=>Number.isFinite(v)?v:0;
 const nombreDe=i=>i===ID?nombre:pares.get(i)?.nombre||'Alguien',colorDe=i=>COLORES[presentes().indexOf(i)%COLORES.length]||COLORES[0];
@@ -830,22 +836,28 @@ async function abrirClave(c){const t=new TextEncoder(),b=await crypto.subtle.imp
   const d=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:t.encode('escondidas-la-pampa'),iterations:120000,hash:'SHA-256'},b,384));
   clave=await crypto.subtle.importKey('raw',d.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);tema='escondidas-lp/'+[...d.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function publicar(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},clave,new TextEncoder().encode(JSON.stringify(o)))),m=new Uint8Array(12+c.length);m.set(iv);m.set(c,12);for(const k of clientes)if(k.connected)k.publish(tema,m);}
-function enviar(k,datos={},rapido=false){const o={...datos,i:ID,n:++numero,k};let faltan=!pares.size;for(const p of pares.values()){if(p.dc?.readyState==='open'){try{p.dc.send(JSON.stringify(o));}catch{faltan=true;}}else faltan=true;}if(!rapido||faltan)publicar(o).catch(()=>{});}
+function enviar(k,datos={},rapido=false){const o={...datos,i:ID,s:SESION,n:++numero,k};let faltan=!pares.size;for(const p of pares.values()){if(p.dc?.readyState==='open'){try{p.dc.send(JSON.stringify(o));}catch{faltan=true;}}else faltan=true;}if(!rapido||faltan)publicar(o).catch(()=>{});}
 async function conectar(){const mqtt=(await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js')).default;await abrirClave(codigo);
   await new Promise((bien,mal)=>{const t=setTimeout(()=>mal(new Error('sin conexión')),12000);
     clientes=SERVIDORES.map(u=>{const c=mqtt.connect(u,{clientId:'lp_'+ID+Math.random().toString(36).slice(2,6),clean:true,reconnectPeriod:2500,connectTimeout:8000});
       c.on('connect',()=>c.subscribe(tema,e=>{if(!e){clearTimeout(t);bien();if(enSala)saludar();}}));c.on('error',()=>{});
       c.on('message',async(_,m)=>{try{m=new Uint8Array(m);if(m.length>20000)return;recibir(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:m.slice(0,12)},clave,m.slice(12)))));}catch{}});return c;});});}
 const saludar=()=>enviar('hola',{nombre});
-function recibir(m){if(!m||typeof m.i!=='string'||!/^[0-9a-f]{12}$/.test(m.i)||m.i===ID||!Number.isFinite(m.n))return;let p=pares.get(m.i);
+function recibir(m){
+  // pestaña duplicada: dos con la misma identidad; la más nueva toma otra
+  if(m&&m.i===ID&&m.k==='hola'&&Number.isFinite(m.s)&&m.s<SESION){const t=performance.now();if(!repetido)repetido=t;else if(t-repetido>1500){recuerdo.poner('partida',null);recuerdo.poner('vivo',null);enSala=false;location.reload();}return;}
+  if(!m||typeof m.i!=='string'||!/^[0-9a-f]{12}$/.test(m.i)||m.i===ID||!Number.isFinite(m.n))return;let p=pares.get(m.i);
   if(!p){if(m.k!=='hola'||pares.size>=7)return;p={id:m.i,nombre:'',visto:0,vistos:new Set(),ultimaPos:0,pos:null};pares.set(m.i,p);p.avatar=persona();escena.add(p.avatar.g);p.avatar.g.visible=false;saludar();if(soyHost())mandarEstado();setTimeout(()=>ofrecer(p),600);}
   p.visto=performance.now();
   if(m.k==='pos'){if(m.n<=p.ultimaPos)return;p.ultimaPos=m.n;p.pos={x:num(m.x),y:num(m.y),z:num(m.z),g:num(m.g),a:!!m.a};return;}
   if(p.vistos.has(m.n))return;p.vistos.add(m.n);if(p.vistos.size>400)p.vistos.delete(p.vistos.values().next().value);
-  if(m.k==='hola'){p.nombre=String(m.nombre||'Alguien').slice(0,14);pintarSala();}
-  else if(m.k==='chau')sacar(m.i);else if(m.k==='estado')llegaEstado(m.e,m.i);else if(m.k==='rtc'&&m.para===ID)senal(p,m.d);
+  if(m.k==='hola'){
+    // recargó la página: misma persona, conexión nueva
+    if(p.s!==m.s){if(p.s){p.pc?.close();p.pc=p.dc=null;saludar();if(soyHost())mandarEstado();setTimeout(()=>ofrecer(p),600);}p.s=m.s;}
+    p.nombre=String(m.nombre||'Alguien').slice(0,14);pintarSala();}
+  else if(m.k==='chau'){if(E.fase==='sala')sacar(m.i);else{p.visto=performance.now()-17000;p.dc=null;}}else if(m.k==='estado')llegaEstado(m.e,m.i);else if(m.k==='rtc'&&m.para===ID)senal(p,m.d);
   else if((m.k==='toque'||m.k==='rindo')&&soyHost())arbitrar(m.i,m);}
-function sacar(i){const p=pares.get(i);if(!p)return;pares.delete(i);escena.remove(p.avatar.g);p.avatar.soltar();p.pc?.close();pintarSala();}
+function sacar(i){const p=pares.get(i);if(!p)return;pares.delete(i);if(p.nombre){if(jugando)avisar(p.nombre+' se desconectó.',4);avisoSala=p.nombre+' se desconectó. Si vuelve a abrir el link, entra de nuevo.';}escena.remove(p.avatar.g);p.avatar.soltar();p.pc?.close();pintarSala();}
 const RTC={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
 function nuevoPC(p){p.pc?.close();const c=p.pc=new RTCPeerConnection(RTC);c.onconnectionstatechange=()=>{if(['failed','closed'].includes(c.connectionState)&&p.pc===c)p.dc=null;};return c;}
 const juntar=c=>new Promise(r=>{if(c.iceGatheringState==='complete')return r();const t=setTimeout(r,2500);c.addEventListener('icegatheringstatechange',()=>{if(c.iceGatheringState==='complete'){clearTimeout(t);r();}});});
@@ -864,19 +876,29 @@ const pedir=(k,d={})=>soyHost()?arbitrar(ID,{k,...d}):enviar(k,d);
 function llegaEstado(e,de){if(!e||typeof e!=='object'||!Number.isFinite(e.v)||!['sala','cuenta','busca','fin'].includes(e.fase))return;if(e.v<E.v||(e.v===E.v&&E.host&&de<E.host))return;
   const l=a=>Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,8):[],antes=E;E={v:e.v,host:de,fase:e.fase,ronda:num(e.ronda),buscador:String(e.buscador),encontrados:l(e.encontrados),juegan:l(e.juegan),piedra:PIEDRAS[e.piedra]?e.piedra:0,siguiente:String(e.siguiente),motivo:String(e.motivo)};
   const f=performance.now()+Math.min(60000,num(e.resta));if(antes.v!==E.v||Math.abs(f-fin)>700)fin=f;if(antes.v!==E.v||antes.host!==E.host)alCambiar(antes);}
-function pulso(){if(!enSala)return;const t=performance.now();relojRed++;
-  for(const p of[...pares.values()])if(t-p.visto>14000)sacar(p.id);
+function pulso(){if(!enSala)return;const t=performance.now(),dormido=ultimoPulso&&t-ultimoPulso>3000;ultimoPulso=t;relojRed++;
+  // la página estuvo congelada (pantalla apagada, otra app): los demás siguen ahí, hay que darles tiempo a que lleguen sus mensajes
+  if(dormido){for(const p of pares.values())p.visto=t;fin=Math.max(fin,t+2500);saludar();return;}
+  if(relojRed%8===0){recuerdo.poner('partida',codigo+' '+ID+' '+Date.now());recuerdo.poner('vivo','1');}
+  for(const p of[...pares.values()])if(t-p.visto>25000)sacar(p.id);
   if(relojRed%8===0)saludar();
   if(!soyHost()){if(E.host&&!pares.has(E.host)){if(presentes()[0]===ID)cambiar({},Math.max(0,fin-t)/1000);}else if(!E.host&&t-esperandoDesde>4500&&presentes()[0]===ID)cambiar({});}
   else{ if(relojRed%4===0)mandarEstado();
     if(E.fase!=='sala'){const vivos=E.juegan.filter(i=>i===ID||pares.has(i));if(presentes().length<2)cambiar({fase:'sala',buscador:'',encontrados:[],juegan:[]});
       else if(E.fase!=='fin'&&!vivos.includes(E.buscador))cambiar({fase:'fin',siguiente:'',motivo:'sefue'},3);
-      else if(E.fase==='busca'&&vivos.every(i=>i===E.buscador||E.encontrados.includes(i)))cambiar({fase:'fin',siguiente:E.encontrados[0]||'',motivo:'todos'},PAUSA);
+      else if(E.fase==='busca'&&vivos.every(i=>i===E.buscador||E.encontrados.includes(i)))cambiar({fase:'fin',siguiente:E.encontrados[0]||'',motivo:'falta'},PAUSA);
       else if(t>=fin){if(E.fase==='cuenta')cambiar({fase:'busca'});else if(E.fase==='fin')nuevaRonda(E.siguiente);}}}
   if(jugando)mandarPos(relojRed%4===0);}
-let ultimaPos='';function mandarPos(forzar){const suelo=Math.abs(yo.z)>CORDON-.05?ALTO_VEREDA:0,o={x:+yo.x.toFixed(2),y:+(suelo+yo.salto).toFixed(2),z:+yo.z.toFixed(2),g:+(yo.giro%(2*PI)).toFixed(2),a:yo.agachado||teclas.has('KeyC')||teclas.has('ControlLeft')},s=JSON.stringify(o);if(forzar||s!==ultimaPos){ultimaPos=s;enviar('pos',o,true);}}
+let ultimaPos='';function mandarPos(forzar){const suelo=Math.abs(yo.z)>CORDON-.05?ALTO_VEREDA:0,o={x:+yo.x.toFixed(2),y:+(suelo+yo.salto).toFixed(2),z:+yo.z.toFixed(2),g:+(yo.giro%(2*PI)).toFixed(2),a:yo.agachado||teclas.has('KeyC')},s=JSON.stringify(o);if(forzar||s!==ultimaPos){ultimaPos=s;enviar('pos',o,true);}}
 setInterval(()=>{if(enSala&&jugando)mandarPos(false);},80);setInterval(pulso,250);
-addEventListener('pagehide',()=>{if(enSala)enviar('chau');});
+addEventListener('pagehide',()=>{if(enSala)enviar('chau');recuerdo.poner('vivo',null);});
+addEventListener('pageshow',e=>{if(e.persisted&&enSala)saludar();});
+// que nadie se vaya sin querer: aviso al cerrar o recargar, y el gesto "atrás" pide confirmarse
+addEventListener('beforeunload',e=>{if(enSala&&jugando&&!saliendo){e.preventDefault();e.returnValue='';}});
+let saliendo=false,ultimoAtras=0;addEventListener('popstate',()=>{if(!enSala)return;const t=performance.now();if(t-ultimoAtras<3000){saliendo=true;history.back();return;}ultimoAtras=t;history.pushState(null,'','#'+codigo);avisar('Para salir de la partida, volvé atrás otra vez.',3);});
+let luz=null;const pantallaPrendida=async()=>{try{if(enSala&&document.visibilityState==='visible'&&(!luz||luz.released))luz=await navigator.wakeLock?.request('screen');}catch{}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&enSala){pantallaPrendida();saludar();}});
+lona.addEventListener('webglcontextlost',()=>{if(!enSala)return;recuerdo.poner('liviano','1');saliendo=true;avisar('Se cortó la imagen. Volviendo a la partida…',5);setTimeout(()=>location.reload(),1200);});
 
 /* ---- personajes ---- */
 function persona(){const g=new THREE.Group(),cu=new THREE.Group(),ropa=new THREE.MeshLambertMaterial({color:'#e2483d'}),piel=new THREE.MeshLambertMaterial({color:'#e0ab84'}),jean=new THREE.MeshLambertMaterial({color:'#34435c'}),pelo=new THREE.MeshLambertMaterial({color:'#33241b'}),blanco=new THREE.MeshLambertMaterial({color:'#f4f2ec'}),negro=new THREE.MeshBasicMaterial({color:'#1b1714'}),geos=[];
@@ -905,28 +927,29 @@ let ultimoToque=0;function tocar(){const t=performance.now();if(!objetivo||t-ult
 let avisoHasta=0;const avisar=(t,s=3.5)=>{$('aviso').textContent=t;$('aviso').hidden=false;avisoHasta=performance.now()+s*1000;};
 function alCambiar(antes){const nueva=E.ronda!==antes.ronda||(E.fase!=='sala'&&antes.fase==='sala');
   if(E.fase==='sala'){jugando=false;document.exitPointerLock?.();$('portada').hidden=false;}
-  else if(nueva){const[x,z]=PIEDRAS[E.piedra],i=presentes().indexOf(ID),a=i*PI/4+.4,r=buscoYo()?0:1.3;teclas.clear();palanca.x=palanca.y=0;entrarAlMapa();Object.assign(yo,{x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,giro:-a-PI/2,cabeza:0,salto:0,vy:0});if(yo.agachado)bA.onclick();empujar();mandarPos(true);
+  else if(nueva){const[x,z]=PIEDRAS[E.piedra],i=presentes().indexOf(ID),a=i*PI/4+.4,r=buscoYo()?0:1.3;teclas.clear();palanca.x=palanca.y=0;entrarAlMapa();Object.assign(yo,{x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,giro:x>55?PI/2:-PI/2,cabeza:0,salto:0,vy:0});if(yo.agachado)bA.onclick();empujar();mandarPos(true);
     if(!E.juegan.includes(ID))avisar('Entrás a jugar en la próxima ronda. Mientras, podés mirar.',6);else if(!buscoYo())avisar('¡Corré a esconderte! Busca '+nombreDe(E.buscador)+'.',4);}
   if(E.fase==='busca'&&antes.fase==='cuenta')avisar(buscoYo()?'¡Punto y coma, el que no se escondió se embroma! Salí a buscar.':'¡'+nombreDe(E.buscador)+' salió a buscar!',4);
   for(const i of E.encontrados)if(!antes.encontrados.includes(i)||antes.ronda!==E.ronda)avisar(i===ID?'¡Te encontraron!':'¡Piedra libre para '+nombreDe(i)+'!',4);
-  if(E.fase==='fin'&&antes.fase!=='fin'){const s=E.siguiente===ID?'Ahora buscás vos.':E.siguiente?'Ahora busca '+nombreDe(E.siguiente)+'.':'Arranca otra ronda.';avisar((E.motivo==='rindo'?nombreDe(E.buscador)+' se rindió. ':E.motivo==='sefue'?'Se fue el que buscaba. ':(E.encontrados.at(-1)===ID?'¡Te encontraron! ':'¡Piedra libre para '+nombreDe(E.encontrados.at(-1))+'! '))+s,PAUSA);}
+  if(E.fase==='fin'&&antes.fase!=='fin'){const s=E.siguiente===ID?'Ahora buscás vos.':E.siguiente?'Ahora busca '+nombreDe(E.siguiente)+'.':'Arranca otra ronda.';avisar((E.motivo==='rindo'?nombreDe(E.buscador)+' se rindió. ':E.motivo==='sefue'?'Se fue el que buscaba. ':E.motivo==='falta'?'Se fue el que faltaba encontrar. ':(E.encontrados.at(-1)===ID?'¡Te encontraron! ':'¡Piedra libre para '+nombreDe(E.encontrados.at(-1))+'! '))+s,PAUSA);}
   pintarSala();}
 let cuentaDicha='';function pintarJuego(){if(performance.now()>avisoHasta)$('aviso').hidden=true;if(!enSala)return;const q=Math.max(0,Math.ceil((fin-performance.now())/1000)),negra=quietoPorCuenta();$('negra').hidden=!negra;$('mira').hidden=!(jugando&&E.fase==='busca'&&buscoYo());$('rendirse').hidden=!(jugando&&E.fase==='busca'&&buscoYo());
   const n=E.juegan.filter(i=>i!==E.buscador&&!E.encontrados.includes(i)).length;let t='';if(E.fase==='cuenta')t=E.juegan.includes(ID)?'Escondete: '+q:'Se esconden: '+q;else if(E.fase==='busca')t=buscoYo()?(n===1?'Te falta encontrar a 1':'Te falta encontrar a '+n):E.encontrados.includes(ID)?'Ya te encontraron':E.juegan.includes(ID)?'¡Que no te vean!':'Mirando la ronda';else if(E.fase==='fin')t='Próxima ronda en '+q;
   $('fase').hidden=!jugando||!t||negra;if($('fase').textContent!==t)$('fase').textContent=t;if(negra&&cuentaDicha!==String(q))$('numero').textContent=cuentaDicha=String(q);}
 function pintarSala(){if(!enSala)return;$('inicio').hidden=true;$('sala').hidden=false;const l=$('jugadores');l.replaceChildren(...presentes().map(i=>{const e=document.createElement('li'),c=document.createElement('i');c.style.background=colorDe(i);e.append(c,nombreDe(i)+(i===ID?' (vos)':''));return e;}));
-  const n=presentes().length,h=soyHost(),b=$('empezar');b.hidden=!h;b.disabled=n<2;$('estadoSala').textContent=n<2?'Pasale el link a alguien. Cuando entre, aparece acá.':h?'Ya pueden arrancar. El primero que busca sale al azar.':'Esperando a que '+nombreDe(E.host)+' empiece la partida.';}
+  const n=presentes().length,h=soyHost(),b=$('empezar');b.hidden=!h;b.disabled=n<2;$('estadoSala').textContent=n<2?(avisoSala?avisoSala+' ':'')+'Pasale el link a alguien. Cuando entre, aparece acá.':h?'Ya pueden arrancar. El primero que busca sale al azar.':'Esperando a que '+nombreDe(E.host)+' empiece la partida.';}
 const linkSala=()=>location.href.split(/[?#]/)[0]+'#'+codigo;
 async function entrarSala(creo){nombre=$('nombre').value.trim().slice(0,14);if(!nombre){$('error').textContent='Escribí tu nombre para que te reconozcan.';$('nombre').focus();return;}try{localStorage.setItem('nombre',nombre);}catch{}
   $('error').textContent='';$('crear').disabled=true;$('crear').textContent='Conectando…';
   if(creo){const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';codigo=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>L[b%L.length]).join('');}
   try{await conectar();}catch(e){clientes.forEach(c=>c.end(true));clientes=[];$('error').textContent='No me pude conectar. Fijate si tenés internet y probá de nuevo.';$('crear').disabled=false;$('crear').textContent=creo?'Crear sala':'Entrar a la sala';return;}
-  history.replaceState(null,'','#'+codigo);enSala=true;esperandoDesde=performance.now();$('link').value=linkSala();$('codigo').textContent=codigo;$('local').hidden=!/^(localhost|127\.|\[::1\]|$)/.test(location.hostname);$('wsp').href='https://wa.me/?text='+encodeURIComponent('Jugá a las escondidas conmigo en La Pampa: '+linkSala());
+  history.replaceState(null,'','#'+codigo);history.pushState(null,'','#'+codigo);enSala=true;avisoSala='';pantallaPrendida();esperandoDesde=performance.now();$('link').value=linkSala();$('codigo').textContent=codigo;$('local').hidden=!/^(localhost|127\.|\[::1\]|$)/.test(location.hostname);$('wsp').href='https://wa.me/?text='+encodeURIComponent('Jugá a las escondidas conmigo en La Pampa: '+linkSala());
   saludar();if(creo)cambiar({});pintarSala();}
 $('copiar').onclick=async()=>{const i=$('link');try{await navigator.clipboard.writeText(i.value);}catch{i.select();document.execCommand('copy');}$('copiar').textContent='¡Copiado!';setTimeout(()=>$('copiar').textContent='Copiar link',1800);};
 $('empezar').onclick=()=>{if(soyHost()&&E.fase==='sala'){nuevaRonda('');if(!tactil)trabar();}};$('tocar').onclick=tocar;$('rendirse').onclick=()=>pedir('rindo');
 addEventListener('keydown',e=>{if(!jugando||e.repeat)return;if(e.code==='KeyE')tocar();if(e.code==='KeyG'&&buscoYo()&&E.fase==='busca')pedir('rindo');});
-{const inv=/^#([A-HJKMNP-Z2-9]{6})$/i.exec(location.hash);if(inv){codigo=inv[1].toUpperCase();$('crear').textContent='Entrar a la sala';$('texto').textContent='Te invitaron a jugar a las escondidas en esta cuadra. Poné tu nombre y entrá.';}$('crear').onclick=()=>entrarSala(!inv);$('crear').disabled=false;$('nombre').onkeydown=e=>{if(e.key==='Enter'&&!$('crear').disabled)$('crear').click();};try{$('nombre').value=localStorage.getItem('nombre')||'';}catch{}}
+{const inv=/^#([A-HJKMNP-Z2-9]{6})$/i.exec(location.hash);if(inv){codigo=inv[1].toUpperCase();$('crear').textContent='Entrar a la sala';$('texto').textContent='Te invitaron a jugar a las escondidas en esta cuadra. Poné tu nombre y entrá.';}$('crear').onclick=()=>entrarSala(!inv);$('crear').disabled=false;$('nombre').onkeydown=e=>{if(e.key==='Enter'&&!$('crear').disabled)$('crear').click();};try{$('nombre').value=localStorage.getItem('nombre')||'';}catch{}
+ if(vuelve&&$('nombre').value)entrarSala(false);}
 
 const boton=document.getElementById('entrar'),texto=document.getElementById('texto'),ayuda=document.getElementById('ayuda');
 if(!codigo)texto.textContent=tactil?'Con el dedo izquierdo caminás y con el derecho mirás alrededor.':'Caminá con W A S D y mirá con el mouse. Espacio para saltar, Shift o doble W para correr, C para agacharte, Esc para soltar el mouse.';
