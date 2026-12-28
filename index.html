@@ -32,7 +32,8 @@ input{font:inherit;font-size:18px;width:100%;padding:11px 12px;margin-bottom:12p
 #aviso{top:24%;width:max-content;max-width:min(560px,90vw);background:var(--negro);border:2px solid var(--blanco);padding:12px 20px;font-size:22px;line-height:1.3}
 #mira{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--blanco);box-shadow:0 0 0 1.5px rgba(0,0,0,.6);pointer-events:none}
 #tocar{position:fixed;left:50%;top:70%;transform:translateX(-50%);background:var(--rojo);color:#fff;border:3px solid #fff;border-radius:6px;padding:12px 28px;font-size:24px;font-weight:700;z-index:2}#tocar small{display:block;font-size:13px;font-weight:400}
-#rendirse{position:fixed;right:16px;top:calc(14px + env(safe-area-inset-top));background:rgba(23,25,26,.72);border:2px solid var(--blanco);border-radius:4px;padding:6px 12px;font-size:15px}
+#rendirse{top:calc(108px + env(safe-area-inset-top))}#salir{top:calc(14px + env(safe-area-inset-top))}
+#rendirse,#salir{position:fixed;right:16px;background:rgba(23,25,26,.72);border:2px solid var(--blanco);border-radius:4px;padding:6px 12px;font-size:15px}
 #negra{position:fixed;inset:0;background:#000;z-index:3;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px}#negra p{font-size:20px;margin:0}#numero{font-size:min(46vw,300px);line-height:1;font-variant-numeric:tabular-nums}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #donde{position:fixed;left:16px;top:calc(14px + env(safe-area-inset-top));background:var(--negro);border:2px solid var(--blanco);border-radius:4px;padding:6px 12px;font-size:16px;pointer-events:none}
@@ -64,10 +65,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div class="fila"><button id="copiar" class="principal">Copiar link</button><a id="wsp" class="segundo" target="_blank" rel="noopener">Mandar por WhatsApp</a></div>
 <p id="local" hidden>Este link solo anda en esta compu. Para jugar con otra persona, el juego tiene que estar publicado en internet.</p>
 <ul id="jugadores"></ul><p id="estadoSala" aria-live="polite"></p>
-<button id="empezar" class="principal" hidden>Empezar</button></div>
+<button id="empezar" class="principal" hidden>Empezar</button> <button id="dejar" class="segundo">Salir de la sala</button></div>
 </div></main>
 <div id="fase" hidden></div><div id="aviso" role="status" hidden></div><div id="mira" hidden></div>
-<button id="tocar" hidden>¡Tocar!<small>clic o E</small></button><button id="rendirse" hidden>Me rindo (G)</button>
+<button id="tocar" hidden>¡Tocar!<small>clic o E</small></button><button id="salir" hidden>Salir</button><button id="rendirse" hidden>Me rindo (G)</button>
 <div id="negra" hidden><p>Estás contando en la piedra</p><b id="numero">10</b><p>No espíes. Los demás se están escondiendo.</p></div>
 <script type="module">
 import * as THREE from 'three';
@@ -837,7 +838,7 @@ async function abrirClave(c){const t=new TextEncoder(),b=await crypto.subtle.imp
   clave=await crypto.subtle.importKey('raw',d.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);tema='escondidas-lp/'+[...d.slice(32)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function publicar(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},clave,new TextEncoder().encode(JSON.stringify(o)))),m=new Uint8Array(12+c.length);m.set(iv);m.set(c,12);for(const k of clientes)if(k.connected)k.publish(tema,m);}
 function enviar(k,datos={},rapido=false){const o={...datos,i:ID,s:SESION,n:++numero,k};let faltan=!pares.size;for(const p of pares.values()){if(p.dc?.readyState==='open'){try{p.dc.send(JSON.stringify(o));}catch{faltan=true;}}else faltan=true;}if(!rapido||faltan)publicar(o).catch(()=>{});}
-async function conectar(){const mqtt=(await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js')).default;await abrirClave(codigo);
+async function conectar(){const este=intento,mqtt=(await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js')).default;await abrirClave(codigo);if(este!==intento)return;
   await new Promise((bien,mal)=>{const t=setTimeout(()=>mal(new Error('sin conexión')),12000);
     clientes=SERVIDORES.map(u=>{const c=mqtt.connect(u,{clientId:'lp_'+ID+Math.random().toString(36).slice(2,6),clean:true,reconnectPeriod:2500,connectTimeout:8000});
       c.on('connect',()=>c.subscribe(tema,e=>{if(!e){clearTimeout(t);bien();if(enSala)saludar();}}));c.on('error',()=>{});
@@ -879,7 +880,7 @@ function llegaEstado(e,de){if(!e||typeof e!=='object'||!Number.isFinite(e.v)||![
 function pulso(){if(!enSala)return;const t=performance.now(),dormido=ultimoPulso&&t-ultimoPulso>3000;ultimoPulso=t;relojRed++;
   // la página estuvo congelada (pantalla apagada, otra app): los demás siguen ahí, hay que darles tiempo a que lleguen sus mensajes
   if(dormido){for(const p of pares.values())p.visto=t;fin=Math.max(fin,t+2500);saludar();return;}
-  if(relojRed%8===0){recuerdo.poner('partida',codigo+' '+ID+' '+Date.now());recuerdo.poner('vivo','1');}
+  if(relojRed%8===0){recuerdo.poner('partida',E.fase==='sala'?null:codigo+' '+ID+' '+Date.now());recuerdo.poner('vivo','1');}
   for(const p of[...pares.values()])if(t-p.visto>25000)sacar(p.id);
   if(relojRed%8===0)saludar();
   if(!soyHost()){if(E.host&&!pares.has(E.host)){if(presentes()[0]===ID)cambiar({},Math.max(0,fin-t)/1000);}else if(!E.host&&t-esperandoDesde>4500&&presentes()[0]===ID)cambiar({});}
@@ -898,7 +899,7 @@ addEventListener('beforeunload',e=>{if(enSala&&jugando&&!saliendo){e.preventDefa
 let saliendo=false,ultimoAtras=0;addEventListener('popstate',()=>{if(!enSala)return;const t=performance.now();if(t-ultimoAtras<3000){saliendo=true;history.back();return;}ultimoAtras=t;history.pushState(null,'','#'+codigo);avisar('Para salir de la partida, volvé atrás otra vez.',3);});
 let luz=null;const pantallaPrendida=async()=>{try{if(enSala&&document.visibilityState==='visible'&&(!luz||luz.released))luz=await navigator.wakeLock?.request('screen');}catch{}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&enSala){pantallaPrendida();saludar();}});
-lona.addEventListener('webglcontextlost',()=>{if(!enSala)return;recuerdo.poner('liviano','1');saliendo=true;avisar('Se cortó la imagen. Volviendo a la partida…',5);setTimeout(()=>location.reload(),1200);});
+lona.addEventListener('webglcontextlost',()=>{if(!enSala&&!solo)return;recuerdo.poner('liviano','1');if(solo)recuerdo.poner('solo','1');saliendo=true;avisar('Se cortó la imagen. Volviendo…',5);setTimeout(()=>location.reload(),1200);});
 
 /* ---- personajes ---- */
 function persona(){const g=new THREE.Group(),cu=new THREE.Group(),ropa=new THREE.MeshLambertMaterial({color:'#e2483d'}),piel=new THREE.MeshLambertMaterial({color:'#e0ab84'}),jean=new THREE.MeshLambertMaterial({color:'#34435c'}),pelo=new THREE.MeshLambertMaterial({color:'#33241b'}),blanco=new THREE.MeshLambertMaterial({color:'#f4f2ec'}),negro=new THREE.MeshBasicMaterial({color:'#1b1714'}),geos=[];
@@ -926,7 +927,7 @@ let ultimoToque=0;function tocar(){const t=performance.now();if(!objetivo||t-ult
 /* ---- pantalla ---- */
 let avisoHasta=0;const avisar=(t,s=3.5)=>{$('aviso').textContent=t;$('aviso').hidden=false;avisoHasta=performance.now()+s*1000;};
 function alCambiar(antes){const nueva=E.ronda!==antes.ronda||(E.fase!=='sala'&&antes.fase==='sala');
-  if(E.fase==='sala'){jugando=false;document.exitPointerLock?.();$('portada').hidden=false;}
+  if(E.fase==='sala'){jugando=false;$('salir').hidden=true;document.exitPointerLock?.();$('portada').hidden=false;}
   else if(nueva){const[x,z]=PIEDRAS[E.piedra],i=presentes().indexOf(ID),a=i*PI/4+.4,r=buscoYo()?0:1.3;teclas.clear();palanca.x=palanca.y=0;entrarAlMapa();Object.assign(yo,{x:x+Math.cos(a)*r,z:z+Math.sin(a)*r,giro:x>55?PI/2:-PI/2,cabeza:0,salto:0,vy:0});if(yo.agachado)bA.onclick();empujar();mandarPos(true);
     if(!E.juegan.includes(ID))avisar('Entrás a jugar en la próxima ronda. Mientras, podés mirar.',6);else if(!buscoYo())avisar('¡Corré a esconderte! Busca '+nombreDe(E.buscador)+'.',4);}
   if(E.fase==='busca'&&antes.fase==='cuenta')avisar(buscoYo()?'¡Punto y coma, el que no se escondió se embroma! Salí a buscar.':'¡'+nombreDe(E.buscador)+' salió a buscar!',4);
@@ -939,10 +940,17 @@ let cuentaDicha='';function pintarJuego(){if(performance.now()>avisoHasta)$('avi
 function pintarSala(){if(!enSala)return;$('inicio').hidden=true;$('sala').hidden=false;const l=$('jugadores');l.replaceChildren(...presentes().map(i=>{const e=document.createElement('li'),c=document.createElement('i');c.style.background=colorDe(i);e.append(c,nombreDe(i)+(i===ID?' (vos)':''));return e;}));
   const n=presentes().length,h=soyHost(),b=$('empezar');b.hidden=!h;b.disabled=n<2;$('estadoSala').textContent=n<2?(avisoSala?avisoSala+' ':'')+'Pasale el link a alguien. Cuando entre, aparece acá.':h?'Ya pueden arrancar. El primero que busca sale al azar.':'Esperando a que '+nombreDe(E.host)+' empiece la partida.';}
 const linkSala=()=>location.href.split(/[?#]/)[0]+'#'+codigo;
-async function entrarSala(creo){nombre=$('nombre').value.trim().slice(0,14);if(!nombre){$('error').textContent='Escribí tu nombre para que te reconozcan.';$('nombre').focus();return;}try{localStorage.setItem('nombre',nombre);}catch{}
+// solo = recorrer sin partida; intento = conexión en curso, que se descarta si la persona elige otra cosa
+let solo=false,intento=0;
+function olvidarSala(){intento++;recuerdo.poner('partida',null);recuerdo.poner('vivo',null);clientes.forEach(c=>c.end(true));clientes=[];$('crear').disabled=false;$('crear').textContent=/^#./.test(location.hash)?'Entrar a la sala':'Crear sala';}
+function salirDeSala(){saliendo=true;recuerdo.poner('partida',null);enviar('chau');setTimeout(()=>{history.replaceState(null,'',location.pathname+location.search);location.reload();},250);}
+let salirHasta=0;$('dejar').onclick=salirDeSala;
+$('salir').onclick=()=>{const t=performance.now();if(solo){solo=jugando=false;teclas.clear();document.exitPointerLock?.();for(const i of['tactil','donde','ayuda','salir'])$(i).hidden=true;$('portada').hidden=false;return;}
+  if(t<salirHasta)return salirDeSala();salirHasta=t+3000;$('salir').textContent='¿Salir? Tocá otra vez';setTimeout(()=>$('salir').textContent='Salir',3000);};
+async function entrarSala(creo){const este=++intento;nombre=$('nombre').value.trim().slice(0,14);if(!nombre){$('error').textContent='Escribí tu nombre para que te reconozcan.';$('nombre').focus();return;}try{localStorage.setItem('nombre',nombre);}catch{}
   $('error').textContent='';$('crear').disabled=true;$('crear').textContent='Conectando…';
   if(creo){const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';codigo=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>L[b%L.length]).join('');}
-  try{await conectar();}catch(e){clientes.forEach(c=>c.end(true));clientes=[];$('error').textContent='No me pude conectar. Fijate si tenés internet y probá de nuevo.';$('crear').disabled=false;$('crear').textContent=creo?'Crear sala':'Entrar a la sala';return;}
+  try{await conectar();if(este!==intento)return;}catch(e){if(este!==intento)return;clientes.forEach(c=>c.end(true));clientes=[];$('error').textContent='No me pude conectar. Fijate si tenés internet y probá de nuevo.';$('crear').disabled=false;$('crear').textContent=creo?'Crear sala':'Entrar a la sala';return;}
   history.replaceState(null,'','#'+codigo);history.pushState(null,'','#'+codigo);enSala=true;avisoSala='';pantallaPrendida();esperandoDesde=performance.now();$('link').value=linkSala();$('codigo').textContent=codigo;$('local').hidden=!/^(localhost|127\.|\[::1\]|$)/.test(location.hostname);$('wsp').href='https://wa.me/?text='+encodeURIComponent('Jugá a las escondidas conmigo en La Pampa: '+linkSala());
   saludar();if(creo)cambiar({});pintarSala();}
 $('copiar').onclick=async()=>{const i=$('link');try{await navigator.clipboard.writeText(i.value);}catch{i.select();document.execCommand('copy');}$('copiar').textContent='¡Copiado!';setTimeout(()=>$('copiar').textContent='Copiar link',1800);};
@@ -954,8 +962,9 @@ addEventListener('keydown',e=>{if(!jugando||e.repeat)return;if(e.code==='KeyE')t
 const boton=document.getElementById('entrar'),texto=document.getElementById('texto'),ayuda=document.getElementById('ayuda');
 if(!codigo)texto.textContent=tactil?'Con el dedo izquierdo caminás y con el derecho mirás alrededor.':'Caminá con W A S D y mirá con el mouse. Espacio para saltar, Shift o doble W para correr, C para agacharte, Esc para soltar el mouse.';
 boton.disabled=false;
-function entrarAlMapa(){jugando=true;$('portada').hidden=true;cartelDonde.hidden=false;if(tactil)$('tactil').hidden=false;else{ayuda.hidden=false;ayuda.textContent='Espacio para saltar · Shift o doble W para correr · C para agacharte';setTimeout(()=>ayuda.hidden=true,6000);}}
-boton.onclick=()=>{entrarAlMapa();if(!tactil)trabar();boton.blur();Object.assign(yo,{x:58,z:0,giro:-PI/2,cabeza:.06});};
+function entrarAlMapa(){jugando=true;$('portada').hidden=true;$('salir').hidden=false;cartelDonde.hidden=false;if(tactil)$('tactil').hidden=false;else{ayuda.hidden=false;ayuda.textContent='Espacio para saltar · Shift o doble W para correr · C para agacharte'+(solo?' · Esc y Salir para volver':'');setTimeout(()=>ayuda.hidden=true,6000);}}
+boton.onclick=()=>{olvidarSala();solo=true;entrarAlMapa();if(!tactil)trabar();boton.blur();Object.assign(yo,{x:58,z:0,giro:-PI/2,cabeza:.06});};
+if(recuerdo.leer('solo')){recuerdo.poner('solo',null);boton.onclick();}
 function medir(){renderer.setSize(innerWidth,innerHeight);camara.aspect=innerWidth/innerHeight;camara.fov=fovBase=innerWidth<innerHeight?82:72;camara.updateProjectionMatrix();}addEventListener('resize',medir);medir();
 Object.assign(yo,{x:86,z:3.2,giro:-1.12,cabeza:.16});
 const reloj=new THREE.Clock();
