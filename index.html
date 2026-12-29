@@ -1646,6 +1646,25 @@ const armario=(x,z,w,h,d,c)=>{pieza(x,.1,z,w,h,d,c);pieza(x,h+.1,z,w+.1,.08,d+.1
 armario(90.1,5.8,1.7,1.5,.55,'#c9c6bd');armario(61.6,5.6,.75,1.35,.6,'#c9c6bd');
 // contenedor de Cabildo
 pieza(17.3,.25,-5.55,1.9,1.15,1.05,'#6a7073');pieza(17.3,1.4,-5.55,2,.18,1.15,'#4d5356');chocar(16.3,18.3,-6.1,-5);
+// contenedor negro de la Ciudad, sobre la calzada: caja que se afina abajo, tapa curva y herrajes para el camión
+function contenedor(x,z,ang){const F=new Frente(x,z,ang),A=.95,negro='#25272a',tapa='#303337',fierro='#9aa0a2',base=.24,borde=1.2,d0=.5,d1=.66,afina=y=>.92+.08*Math.min(1,(y-base)/(borde-base));
+  const extruir=(pts,u0,u1,c,k=true)=>{const g=new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([d,y])=>new THREE.Vector2(d,y))),{depth:u1-u0,bevelEnabled:false});g.applyMatrix4(I().makeRotationY(-PI/2).setPosition(u1,0,0));if(k){const q=g.attributes.position;for(let i=0;i<q.count;i++)q.setX(i,q.getX(i)*afina(q.getY(i)));}g.computeVertexNormals();agregar(g,F.m.clone(),c);};
+  const arco=(r,h,n=12)=>Array.from({length:n+1},(_,i)=>{const a=i*PI/n;return[Math.cos(a)*r,borde+.06+Math.sin(a)*h];});
+  extruir([[-d0,base],[d0,base],[d1,borde],[-d1,borde]],-A,A,negro);F.caja(-A-.04,borde-.02,2*A+.08,.08,-d1-.05,d1+.05,'#1b1d1f');
+  extruir(arco(d1+.02,.46),-A,A,tapa,false);for(const u of[-A,-.5,-.02,.46,A-.05])extruir(arco(d1+.05,.49),u,u+.05,'#1f2124',false);
+  for(const s of[-1,1]){for(const u of[-.86,-.5,-.12,.26,.62,.84]){const k=s<0?-1:1;extruir([[k*d0,base],[k*(d0+.03),base],[k*(d1+.03),borde],[k*d1,borde]].slice()[k<0?'reverse':'slice'](),u-.02,u+.02,'#1d1f22');}
+    F.caja(s*(A+.03)-.03,.5,.06,1.15,-.07,.07,fierro);F.caja(s*(A+.03)-.05,1.25,.1,.16,-.12,.12,'#7d8486');for(const d of[-d1-.09,d1+.05])F.caja(-A-.02,.3,2*A+.04,.045,d,d+.04,fierro);F.caja(s*(A-.02)-.02,.3,.04,.045,-d1-.09,d1+.09,fierro);
+    for(const d of[-.36,.36])agregar(new THREE.CylinderGeometry(.1,.1,.07,12),F.mat(s*.72,.11,d).multiply(I().makeRotationZ(PI/2)),'#121314');for(const d of[-.36,.36])F.caja(s*.72-.05,.12,.1,.14,d-.05,d+.05,fierro);}
+  const alto=Math.hypot(borde-base,d1-d0),incl=Math.atan2(d1-d0,borde-base),mapa=lienzo(1024,520,(g,w,h)=>{g.clearRect(0,0,w,h);
+    for(const x of[95,830]){g.fillStyle='#e8cf2a';g.fillRect(x,40,118,74);g.fillRect(x+22,112,74,34);letras(g,'NO DEJES',x+59,60,20,'#26282b');letras(g,'BOLSAS AFUERA',x+59,84,16,'#26282b',{ancho:108});letras(g,'9 a 21 h',x+59,126,17,'#26282b');}
+    g.save();g.beginPath();g.rect(255,60,74,232);g.clip();g.fillStyle='#f3f1ec';g.fillRect(255,60,74,232);g.fillStyle='#d2352c';for(let y=20;y<320;y+=58){g.beginPath();g.moveTo(255,y+37);g.lineTo(292,y);g.lineTo(329,y+37);g.lineTo(329,y+66);g.lineTo(292,y+29);g.lineTo(255,y+66);g.fill();}g.restore();
+    g.fillStyle='#f3f3f0';g.beginPath();g.moveTo(452,214);g.lineTo(452,150);g.lineTo(478,150);g.lineTo(478,176);g.lineTo(506,150);g.lineTo(520,150);g.lineTo(520,214);g.fill();letras(g,'Buenos Aires',532,168,29,'#f3f3f0',{al:'left',ancho:162});letras(g,'Ciudad',532,199,29,'#f3f3f0',{al:'left',peso:400});g.fillStyle='#f3f3f0';g.fillRect(706,150,3,64);letras(g,'Ciudad',720,168,29,'#f3f3f0',{al:'left',ancho:95});letras(g,'Verde',720,199,29,'#f3f3f0',{al:'left'});letras(g,'5518',56,22,26,'#d9d9d4',{ancho:60});});
+  const m=new THREE.MeshLambertMaterial({map:mapa,transparent:true,depthWrite:false});for(const a of[0,PI]){const q=new THREE.Mesh(new THREE.PlaneGeometry(2*A*.95,alto*.96),m);q.applyMatrix4(new Frente(x,z,ang+a).mat(0,(base+borde)/2,(d0+d1)/2+.034).multiply(I().makeRotationX(incl)));escena.add(q);}
+  chocarMueble(F,-A-.08,A+.08,-d1-.09,d1+.09);}
+contenedor(92.9,-3.6,0);
+// parada del 44: el palo y el número
+{const x=20.9,z=-5,F=new Frente(x,z,0);chocar(x-.08,x+.08,z-.08,z+.08);cilindro(x,.1,z,.045,.045,2.95,'#8d9396',12,'metal');cilindro(x,.13,z,.11,.09,.05,'#6d7376',12);F.caja(-.27,2.28,.54,.62,-.06,.06,'#1f4f9c');
+  for(const a of[0,PI])new Frente(x,z,a).cartel(-.27,2.28,.54,.62,.065,'#1f4f9c',(g,w,h)=>{g.fillStyle='#fff';g.fillRect(.035,.035,w-.07,h-.07);letras(g,'44',w/2,h/2+.02,.42,'#1f4f9c',{peso:900,ancho:w-.12});});}
 // semáforos y carteles de calle
 function semaforo(x,s,haciaX){const z=s*5.1;chocar(x-.13,x+.13,z-.13,z+.13);cilindro(x,.1,z,.12,.1,4,'#4b5c56',10);let p=V(x,4,z);for(const[y,k]of[[5.2,.4],[5.7,1.3],[5.9,3]]){const q=V(x,y,z-s*k);tubo(p,q,.08,.07,'#4b5c56',8);p=q;}for(const[y,zz]of[[5.0,z-s*3],[2.6,z]]){pieza(x+haciaX*.12,y,zz,.28,.95,.3,'#1c2022');['#5a1c18','#5a4a16','#35d07c'].forEach((c,i)=>agregar(new THREE.SphereGeometry(.1,10,8),I().makeTranslation(x+haciaX*.26,y+.78-i*.3,zz),c));}}
 semaforo(12,1,1);semaforo(104.9,-1,1);
