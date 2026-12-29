@@ -1725,6 +1725,39 @@ function suran(x,z,ang){const F=new Frente(x,z,ang),gris='#5b5f64',negro='#17191
   chocarMueble(F,-2.1,2.1,-.84,.84);}
 function cilH2(F){agregar(new THREE.CylinderGeometry(.025,.025,.16,10),F.mat(-2.04,.2,.42).multiply(I().makeRotationZ(PI/2)),'#8d9396','metal');}
 suran(33.4,3.55,PI);
+// hombre durmiendo en el escalón de la entrada del edificio: pelado, chomba blanca, jeans y una botella con líquido naranja
+{const X0=76.5,Y0=ALTO_VEREDA+ESCALON+.006,Z0=-9.68,piel='#8a5836',piel2='#784a2c',chomba='#f1f0ea',sombraCh='#d5d3ca',jean='#3f5f8a',jean2='#34507a',suela='#d8d5cc',zapa='#3a3d42';
+  const P=(x,y,z)=>V(X0+x,Y0+y,Z0+z),bola=(x,y,z,a,b,c,col,rz=0,ry=0)=>agregar(new THREE.SphereGeometry(1,18,12),I().makeTranslation(X0+x,Y0+y,Z0+z).multiply(I().makeRotationFromEuler(new THREE.Euler(0,ry,rz,'YZX'))).multiply(I().makeScale(a,b,c)),col),
+    hueso=(a,b,r0,r1,col)=>{tubo(P(...a),P(...b),r0,r1,col,14);bola(...a,r0,r0,r0,col);bola(...b,r1,r1,r1,col);};
+  // cartones y campera doblada de almohada
+  for(const[x,z,w,d,g,c,y]of[[-.42,.02,1.15,.86,.05,'#b08a5c',0],[.55,-.02,1.05,.8,-.07,'#a37d50',.008]])agregar(new THREE.BoxGeometry(w,.012,d),I().makeTranslation(X0+x,Y0+y+.006,Z0+z).multiply(I().makeRotationY(g)),c);
+  bola(-.84,.055,-.02,.17,.055,.2,'#4c5a48');bola(-.8,.075,.05,.13,.04,.13,'#56654f',0,.4);
+  // jeans: una pierna estirada y la otra con la rodilla levantada
+  bola(.02,.125,0,.17,.115,.185,jean);hueso([.05,.13,.1],[.47,.12,.13],.092,.068,jean);hueso([.47,.12,.13],[.87,.075,.16],.066,.052,jean);hueso([.05,.13,-.09],[.37,.43,-.12],.092,.07,jean);hueso([.37,.43,-.12],[.62,.1,-.15],.068,.053,jean);
+  for(const[a,b]of[[[.845,.077,.158],[.885,.074,.161]],[[.602,.125,-.148],[.628,.09,-.151]]])tubo(P(...a),P(...b),.058,.058,jean2,14);
+  tubo(P(-.075,.125,0),P(-.055,.125,0),.004,.004,jean2);hueso([.89,.075,.16],[.93,.07,.165],.036,.036,piel);hueso([.63,.085,-.15],[.645,.06,-.152],.036,.036,piel);
+  bola(.975,.115,.175,.05,.11,.048,zapa,-.25);bola(1.005,.112,.178,.028,.115,.05,suela,-.25);bola(.71,.045,-.155,.125,.045,.05,zapa);agregar(new THREE.BoxGeometry(.22,.022,.085),I().makeTranslation(X0+.705,Y0+.018,Z0-.155),suela);
+  // brazos: uno atrás de la cabeza, el otro junto a la botella
+  hueso([-.5,.15,-.19],[-.74,.13,-.37],.052,.043,piel);hueso([-.74,.13,-.37],[-.93,.09,-.17],.042,.032,piel);bola(-.95,.085,-.12,.045,.026,.06,piel);tubo(P(-.47,.15,-.17),P(-.61,.143,-.275),.078,.068,chomba,16);tubo(P(-.602,.143,-.27),P(-.615,.142,-.28),.07,.07,sombraCh,16);
+  hueso([-.5,.14,.19],[-.27,.07,.34],.052,.042,piel);hueso([-.27,.07,.34],[-.03,.055,.36],.041,.031,piel);tubo(P(-.52,.145,.17),P(-.37,.1,.275),.078,.068,chomba,16);tubo(P(-.38,.103,.268),P(-.365,.098,.278),.07,.07,sombraCh,16);bola(.02,.055,.355,.045,.034,.026,piel);
+  for(let i=0;i<4;i++)tubo(P(.045,.03+i*.019,.35),P(.1,.03+i*.019,.332),.0095,.0085,piel,8);tubo(P(.02,.085,.36),P(.055,.105,.385),.011,.009,piel,8);
+  // cabeza ladeada hacia la vereda, con los ojos cerrados
+  {const B=new THREE.Matrix4().makeBasis(V(0,.69,-.724),V(-1,0,0),V(0,.724,.69)).setPosition(X0-.8,Y0+.185,Z0+.02),h=(g,x,y,z,c,r)=>{const m=B.clone().multiply(I().makeTranslation(x,y,z));if(r)m.multiply(I().makeRotationFromEuler(new THREE.Euler(...r)));agregar(g,m,c);},e=(x,y,z,a,b,c,col,r,n=16)=>{const g=new THREE.SphereGeometry(1,n,Math.max(8,n*.7|0));g.scale(a,b,c);h(g,x,y,z,col,r);};
+   e(0,.03,-.005,.088,.098,.103,piel,0,26);e(0,-.045,.022,.069,.072,.074,piel,0,22);e(0,-.075,.05,.04,.03,.034,piel);e(0,-.052,.03,.0695,.056,.0705,piel2,0,22);e(0,-.006,.098,.014,.026,.018,piel);e(0,-.02,.107,.019,.012,.014,piel);
+   for(const k of[-1,1]){e(k*.088,-.004,-.005,.012,.028,.02,piel);e(k*.034,.02,.086,.018,.012,.012,piel2);h(new THREE.TorusGeometry(.0145,.0022,5,12,PI),k*.034,.0215,.0965,'#24160e',[.15,k*.3,PI]);h(new THREE.BoxGeometry(.034,.0065,.008),k*.035,.045,.093,'#2a1b12',[0,k*.3,-k*.12]);}
+   h(new THREE.CapsuleGeometry(.0045,.03,3,8),0,-.046,.098,'#6e3a2c',[0,0,PI/2]);h(new THREE.CylinderGeometry(.045,.05,.09,16),0,-.115,-.012,piel);}
+  // torso aparte, porque respira despacito
+  const g=new THREE.CapsuleGeometry(.135,.3,8,22);g.rotateZ(PI/2);const q=g.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),k=x<0?1.42+.1*Math.min(1,-x/.2):1.42-.12*Math.min(1,x/.25);q.setZ(i,q.getZ(i)*k);q.setY(i,q.getY(i)*(.86+.12*Math.exp(-((x-.12)**2)*40)));}g.computeVertexNormals();
+  const torso=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:chomba}));torso.position.set(X0-.29,Y0+.135,Z0);torso.castShadow=torso.receiveShadow=true;torso.onBeforeRender=()=>{torso.scale.y=1+.035*Math.sin(performance.now()/950);};escena.add(torso);
+  // cuello y botones de la chomba
+  for(const k of[-1,1])agregar(new THREE.BoxGeometry(.075,.012,.075),I().makeTranslation(X0-.57,Y0+.205,Z0+k*.05).multiply(I().makeRotationFromEuler(new THREE.Euler(k*.55,k*.45,.5))),sombraCh);
+  agregar(new THREE.TorusGeometry(.062,.014,8,20),I().makeTranslation(X0-.62,Y0+.165,Z0).multiply(I().makeRotationY(PI/2)),chomba);
+  // botella transparente con líquido naranja
+  const bx=X0+.085,bz=Z0+.4,forma=(p,m)=>{const b=new THREE.Mesh(new THREE.LatheGeometry(p.map(c=>new THREE.Vector2(...c)),24),m);b.position.set(bx,Y0,bz);escena.add(b);return b;};
+  forma([[0,.004],[.036,.004],[.039,.015],[.039,.155],[0,.155]],new THREE.MeshPhongMaterial({color:0xf25c00,emissive:0x401400,shininess:80,transparent:true,opacity:.95})).castShadow=true;
+  forma([[0,.001],[.04,.001],[.0435,.014],[.0435,.17],[.036,.2],[.018,.232],[.0155,.262]],new THREE.MeshPhongMaterial({color:0xe6f2f6,specular:0xffffff,shininess:140,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false})).renderOrder=2;
+  cilindro(bx,Y0+.258,bz,.018,.018,.022,'#f2f2ee',14);
+  chocar(X0-.98,X0+1.03,Z0-.45,Z0+.42);}
 // parada del 44: el palo y el número
 {const x=20.9,z=-5,F=new Frente(x,z,0);chocar(x-.08,x+.08,z-.08,z+.08);cilindro(x,.1,z,.045,.045,2.95,'#8d9396',12,'metal');cilindro(x,.13,z,.11,.09,.05,'#6d7376',12);F.caja(-.27,2.28,.54,.62,-.06,.06,'#1f4f9c');
   for(const a of[0,PI])new Frente(x,z,a).cartel(-.27,2.28,.54,.62,.065,'#1f4f9c',(g,w,h)=>{g.fillStyle='#fff';g.fillRect(.035,.035,w-.07,h-.07);letras(g,'44',w/2,h/2+.02,.42,'#1f4f9c',{peso:900,ancho:w-.12});});}
